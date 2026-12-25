@@ -25,56 +25,43 @@ import { toast } from "react-toastify";
  * @param {function} setOtp - Function to reset the OTP input field after verification.
  * @param {function} setIsSubmitClick - Function to reset the submit state after OTP verification.
  */
-export default async function verifyFirebaseOtp(
-  userEmail,
-  userPassword,
-  isRememberMe,
-  otp,
-  confirmationresponse,
-  setOtpLoading,
-  setShowOtpDialog,
-  navigate,
-  userWinID,
-  userUID,
-  setOtp,
-  setIsSubmitClick
-) {
-  try {
-    setOtpLoading(true);
-    const response = await confirmationresponse.confirm(otp);
-    console.log("OTP verification response:", response);
+export default async function verifyFirebaseOtp(userEmail, userPassword, isRememberMe, otp, confirmationresponse, setOtpLoading, setShowOtpDialog, navigate, userWinID, userUID, setOtp, setIsSubmitClick) {
+    try {
+        setOtpLoading(true);
+        const response = await confirmationresponse.confirm(otp);
+        console.log("OTP verification response:", response);
 
-    if (response && response.user) {
-      console.log(response.user.uid);
-      console.log("User UID:", userUID);
-      const res = await axios.post(`${import.meta.env.VITE_BASE_SERVER_URL}/auth/verify-otp`, {
-        userWinID,
-        userUID: userUID,
-      });
-      if (res.status === 200) {
-        console.log("OTP verified successfully on server:", res.data);
+        if (response && response.user) {
+            console.log(response.user.uid);
+            console.log("User UID:", userUID);
+            const res = await axios.post(`${import.meta.env.VITE_BASE_SERVER_URL}/auth/verify-otp`, {
+                userWinID,
+                userUID: userUID,
+            });
+            if (res.status === 200) {
+                console.log("OTP verified successfully on server:", res.data);
 
-        sessionStorage.setItem("userUID", userUID);
-        console.log("User signed in successfully:", response.user);
-        toast.success("OTP verified successfully. You are now logged in.");
-        // Save user details to localStorage if "Remember Me" is checked
+                sessionStorage.setItem("userUID", userUID);
+                console.log("User signed in successfully:", response.user);
+                toast.success("OTP verified successfully. You are now logged in.");
+                // Save user details to localStorage if "Remember Me" is checked
 
-        // Navigate to the home page or dashboard
+                // Navigate to the home page or dashboard
+                localStorage.removeItem("_grecaptcha");
+                localStorage.setItem("winID", userWinID);
+                navigate("/home");
+            } else {
+                toast.error("OTP verification failed on server. Please try again.");
+            }
+        }
+    } catch (error) {
+        console.log("Error verifying OTP:", error);
+        toast.error("Invalid OTP. Please try again.");
+    } finally {
+        setOtp("");
+        setOtpLoading(false);
+        setShowOtpDialog(false);
+        setIsSubmitClick(false);
         localStorage.removeItem("_grecaptcha");
-        localStorage.setItem("winID", userWinID);
-        navigate("/home");
-      } else {
-        toast.error("OTP verification failed on server. Please try again.");
-      }
     }
-  } catch (error) {
-    console.log("Error verifying OTP:", error);
-    toast.error("Invalid OTP. Please try again.");
-  } finally {
-    setOtp("");
-    setOtpLoading(false);
-    setShowOtpDialog(false);
-    setIsSubmitClick(false);
-    localStorage.removeItem("_grecaptcha");
-  }
 }

@@ -5,8 +5,8 @@
  * @returns
  */
 export default function maskPhoneNumber(phoneNumber) {
-  if (!phoneNumber || phoneNumber.length < 7) return phoneNumber;
-  // Assumes phoneNumber is in "+91XXXXXXXXXX" format
-  const last4 = phoneNumber.slice(-4);
-  return "+91 XXXXX" + last4;
+    if (!phoneNumber || phoneNumber.length < 7) return phoneNumber;
+    // Assumes phoneNumber is in "+91XXXXXXXXXX" format
+    const last4 = phoneNumber.slice(-4);
+    return "+91 XXXXX" + last4;
 }

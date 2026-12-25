@@ -21,14 +21,14 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const firebaseConfig = {
-  apiKey: process.env.VITE_API_KEY,
-  authDomain: process.env.VITE_AUTHDOMAIN,
-  databaseURL: process.env.VITE_DATABASEURL,
-  projectId: process.env.VITE_PROJECTID,
-  storageBucket: process.env.VITE_STORAGEBUCKET,
-  messagingSenderId: process.env.VITE_MESSAGINGSENDERID,
-  appId: process.env.VITE_APPID,
-  measurementId: process.env.VITE_MEASUREMENTID,
+    apiKey: process.env.VITE_API_KEY,
+    authDomain: process.env.VITE_AUTHDOMAIN,
+    databaseURL: process.env.VITE_DATABASEURL,
+    projectId: process.env.VITE_PROJECTID,
+    storageBucket: process.env.VITE_STORAGEBUCKET,
+    messagingSenderId: process.env.VITE_MESSAGINGSENDERID,
+    appId: process.env.VITE_APPID,
+    measurementId: process.env.VITE_MEASUREMENTID,
 };
 
 const app = initializeApp(firebaseConfig);

@@ -9,9 +9,9 @@ dotenv.config(); // Initialize dotenv
 const app = express();
 
 app.use(
-  cors({
-    origin: "*", // Allow all origins (for testing purposes)
-  })
+    cors({
+        origin: "*", // Allow all origins (for testing purposes)
+    }),
 );
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

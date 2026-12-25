@@ -12,91 +12,91 @@ import { auth, database, firebaseConfig } from "../db/config.js";
  * @returns response object with status and message
  */
 export const login = async (req, res) => {
-  console.log("\n\n");
-  console.log("======== Login Starts =======");
-  try {
-    console.log("Login request body:", req.body);
-    const { fullUserEmail, userPassword, userWinID } = req.body;
-
-    if (!fullUserEmail || !userPassword) {
-      console.error("Email and password are required");
-      return res.status(400).json({ message: "Email and password are required" });
-    }
-
-    const userCredential = await signInWithEmailAndPassword(auth, fullUserEmail, userPassword);
-
-    if (!userCredential) {
-      console.error("User is undefined!");
-      return res.status(401).json({ message: "User is undefined" });
-    }
-
-    const user = userCredential.user;
-    console.log("User UID:", user.uid);
-
-    const dbRef = ref(database);
-    // Fetch user data from the database
-    const snapshot = await get(child(dbRef, `users/${user.uid}`));
-
-    // Check if the user exists in the database
-    if (snapshot.exists()) {
-      const role = snapshot.val().role;
-      console.log("User role:", role);
-      // Check if the user has the authorized role
-      if (role === "OPH" || role === "Director") {
-        console.log("User authenticated successfully");
-        try {
-          if (!user.uid) {
-            console.log("User UID is required");
-            return res.status(400).json({ message: "Invalid" });
-          }
-
-          const snapshotData = await get(child(dbRef, `op_head/${user.uid}`));
-          if (!snapshotData.exists()) return res.status(404).json({ message: "User not found" });
-
-          const userData = snapshotData.val();
-          console.log("User data:", userData);
-
-          const phone = userData.phno;
-          if (!phone) return res.status(400).json({ message: "User phone not found" });
-
-          const currentTime = new Date().toISOString();
-          const lastLoginTime = userData?.loginDetails?.loginTime;
-          const lastPcIdentifier = userData?.loginDetails?.pcIdentifier;
-          // console.log("Current time:", currentTime);
-          // console.log("Last login time:", lastLoginTime);
-          const timeDifference = lastLoginTime ? (new Date(currentTime) - new Date(lastLoginTime)) / (1000 * 60 * 60 * 24) : null;
-          console.log("timeDifference in days:", timeDifference);
-
-          // console.log();
-
-          if (lastLoginTime !== undefined && lastLoginTime !== null && userWinID === lastPcIdentifier && timeDifference < 90) {
-            // No updates needed, user is already authenticated
-            console.log("No updates needed, user is already authenticated");
-            return res.status(200).json({ message: "User authenticated successfully", user: user.uid });
-          } else {
-            // Update login time and pcIdentifier in the database
-            console.log("Updating loginTime and pcIdentifier in DB");
-            return res.status(206).json({ message: "Please verify OTP to complete login.", config: firebaseConfig, phone: phone, user: user.uid });
-          }
-        } catch (error) {
-          console.error("Error during authentication:", error.message);
-          return res.status(500).json({ message: "Authentication failed", error: error.message });
-        }
-      } else {
-        console.error("Unauthorized role:", role);
-        return res.status(401).json({ message: "Unauthorized role" });
-      }
-    } else {
-      console.error("No such user found in DB");
-      return res.status(401).json({ message: "No such user found in DB" });
-    }
-  } catch (error) {
-    console.error("Login error:", error.message);
-    return res.status(401).json({ message: "Login failed", error: error.message });
-  } finally {
-    console.log("======== Login Ends =======");
     console.log("\n\n");
-  }
+    console.log("======== Login Starts =======");
+    try {
+        console.log("Login request body:", req.body);
+        const { fullUserEmail, userPassword, userWinID } = req.body;
+
+        if (!fullUserEmail || !userPassword) {
+            console.error("Email and password are required");
+            return res.status(400).json({ message: "Email and password are required" });
+        }
+
+        const userCredential = await signInWithEmailAndPassword(auth, fullUserEmail, userPassword);
+
+        if (!userCredential) {
+            console.error("User is undefined!");
+            return res.status(401).json({ message: "User is undefined" });
+        }
+
+        const user = userCredential.user;
+        console.log("User UID:", user.uid);
+
+        const dbRef = ref(database);
+        // Fetch user data from the database
+        const snapshot = await get(child(dbRef, `users/${user.uid}`));
+
+        // Check if the user exists in the database
+        if (snapshot.exists()) {
+            const role = snapshot.val().role;
+            console.log("User role:", role);
+            // Check if the user has the authorized role
+            if (role === "OPH" || role === "Director") {
+                console.log("User authenticated successfully");
+                try {
+                    if (!user.uid) {
+                        console.log("User UID is required");
+                        return res.status(400).json({ message: "Invalid" });
+                    }
+
+                    const snapshotData = await get(child(dbRef, `op_head/${user.uid}`));
+                    if (!snapshotData.exists()) return res.status(404).json({ message: "User not found" });
+
+                    const userData = snapshotData.val();
+                    console.log("User data:", userData);
+
+                    const phone = userData.phno;
+                    if (!phone) return res.status(400).json({ message: "User phone not found" });
+
+                    const currentTime = new Date().toISOString();
+                    const lastLoginTime = userData?.loginDetails?.loginTime;
+                    const lastPcIdentifier = userData?.loginDetails?.pcIdentifier;
+                    // console.log("Current time:", currentTime);
+                    // console.log("Last login time:", lastLoginTime);
+                    const timeDifference = lastLoginTime ? (new Date(currentTime) - new Date(lastLoginTime)) / (1000 * 60 * 60 * 24) : null;
+                    console.log("timeDifference in days:", timeDifference);
+
+                    // console.log();
+
+                    if (lastLoginTime !== undefined && lastLoginTime !== null && userWinID === lastPcIdentifier && timeDifference < 90) {
+                        // No updates needed, user is already authenticated
+                        console.log("No updates needed, user is already authenticated");
+                        return res.status(200).json({ message: "User authenticated successfully", user: user.uid });
+                    } else {
+                        // Update login time and pcIdentifier in the database
+                        console.log("Updating loginTime and pcIdentifier in DB");
+                        return res.status(206).json({ message: "Please verify OTP to complete login.", config: firebaseConfig, phone: phone, user: user.uid });
+                    }
+                } catch (error) {
+                    console.error("Error during authentication:", error.message);
+                    return res.status(500).json({ message: "Authentication failed", error: error.message });
+                }
+            } else {
+                console.error("Unauthorized role:", role);
+                return res.status(401).json({ message: "Unauthorized role" });
+            }
+        } else {
+            console.error("No such user found in DB");
+            return res.status(401).json({ message: "No such user found in DB" });
+        }
+    } catch (error) {
+        console.error("Login error:", error.message);
+        return res.status(401).json({ message: "Login failed", error: error.message });
+    } finally {
+        console.log("======== Login Ends =======");
+        console.log("\n\n");
+    }
 };
 
 /**
@@ -111,30 +111,30 @@ export const login = async (req, res) => {
  * @returns response object with status and message
  */
 export const checker = async (req, res) => {
-  console.log("\n\n");
-  console.log("======== Auth Checker Starts =======");
+    console.log("\n\n");
+    console.log("======== Auth Checker Starts =======");
 
-  try {
-    console.log("AuthChecker Body", req.body);
-    await onAuthStateChanged(auth, (authUser) => {
-      // console.log("authuser", authUser);
+    try {
+        console.log("AuthChecker Body", req.body);
+        await onAuthStateChanged(auth, (authUser) => {
+            // console.log("authuser", authUser);
 
-      if (authUser?.uid === req.body.useruid) {
-        console.log("Valid user");
+            if (authUser?.uid === req.body.useruid) {
+                console.log("Valid user");
 
-        return res.status(200).json({ message: "Valid user" });
-      } else {
-        console.log("Unauthorized access");
+                return res.status(200).json({ message: "Valid user" });
+            } else {
+                console.log("Unauthorized access");
 
-        return res.status(401).json({ message: "Unauthorized access" });
-      }
-    });
-  } catch (error) {
-    console.log("Authcher error", error);
-    return res.status(401).json({ message: "Falied to Authenicate" });
-  }
-  console.log("======== Auth Checker Ends =======");
-  console.log("\n\n");
+                return res.status(401).json({ message: "Unauthorized access" });
+            }
+        });
+    } catch (error) {
+        console.log("Authcher error", error);
+        return res.status(401).json({ message: "Falied to Authenicate" });
+    }
+    console.log("======== Auth Checker Ends =======");
+    console.log("\n\n");
 };
 
 /**
@@ -149,48 +149,48 @@ export const checker = async (req, res) => {
  * @returns response object with status and message
  */
 export const verifyOtp = async (req, res) => {
-  console.log("\n\n");
-  console.log("======== Verify OTP Starts =======");
-  try {
-    console.log("Verify OTP request body:", req.body);
+    console.log("\n\n");
+    console.log("======== Verify OTP Starts =======");
+    try {
+        console.log("Verify OTP request body:", req.body);
 
-    const { userUID, userWinID } = req.body;
-    if (!userUID || !userWinID) return res.status(400).json({ message: "Missing parameters" });
-    const dbRef = ref(database);
-    const snapshotData = await get(child(dbRef, `op_head/${userUID}`));
+        const { userUID, userWinID } = req.body;
+        if (!userUID || !userWinID) return res.status(400).json({ message: "Missing parameters" });
+        const dbRef = ref(database);
+        const snapshotData = await get(child(dbRef, `op_head/${userUID}`));
 
-    if (!snapshotData.exists()) return res.status(404).json({ message: "User not found" });
+        if (!snapshotData.exists()) return res.status(404).json({ message: "User not found" });
 
-    // const userData = snapshotData.val();
-    // console.log("User data:", userData);
-    const currentTime = new Date().toISOString();
-    // const lastLoginTime = userData?.loginDetails?.loginTime || null;
-    // const lastPcIdentifier = userData?.loginDetails?.pcIdentifier || null;
+        // const userData = snapshotData.val();
+        // console.log("User data:", userData);
+        const currentTime = new Date().toISOString();
+        // const lastLoginTime = userData?.loginDetails?.loginTime || null;
+        // const lastPcIdentifier = userData?.loginDetails?.pcIdentifier || null;
 
-    // console.log("Current time:", currentTime);
-    // console.log("Last login time:", lastLoginTime);
-    // const timeDifference = lastLoginTime ? (new Date(currentTime) - new Date(lastLoginTime)) / (1000 * 60 * 60 * 24) : null;
-    // console.log("timeDifference in days:", timeDifference);
+        // console.log("Current time:", currentTime);
+        // console.log("Last login time:", lastLoginTime);
+        // const timeDifference = lastLoginTime ? (new Date(currentTime) - new Date(lastLoginTime)) / (1000 * 60 * 60 * 24) : null;
+        // console.log("timeDifference in days:", timeDifference);
 
-    if (userWinID !== null) {
-      // both pcIdentifier are not matching and time difference is more than 90
-      console.log("Updating both loginTime and pcIdentifier in DB");
+        if (userWinID !== null) {
+            // both pcIdentifier are not matching and time difference is more than 90
+            console.log("Updating both loginTime and pcIdentifier in DB");
 
-      try {
-        await update(ref(database, `op_head/${userUID}/loginDetails`), {
-          loginTime: currentTime,
-          pcIdentifier: userWinID,
-        });
-        return res.status(200).json({
-          message: "Update Successful.",
-        });
-      } catch (error) {
-        console.error("Error updating login details:", error.message);
-        return res.status(500).json({ message: "Failed to update login details", error: error.message });
-      }
+            try {
+                await update(ref(database, `op_head/${userUID}/loginDetails`), {
+                    loginTime: currentTime,
+                    pcIdentifier: userWinID,
+                });
+                return res.status(200).json({
+                    message: "Update Successful.",
+                });
+            } catch (error) {
+                console.error("Error updating login details:", error.message);
+                return res.status(500).json({ message: "Failed to update login details", error: error.message });
+            }
+        }
+    } catch (error) {
+        console.error("Error during OTP verification:", error.message);
+        return res.status(500).json({ message: "OTP verification failed", error: error.message });
     }
-  } catch (error) {
-    console.error("Error during OTP verification:", error.message);
-    return res.status(500).json({ message: "OTP verification failed", error: error.message });
-  }
 };

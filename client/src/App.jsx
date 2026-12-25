@@ -7,15 +7,15 @@ const Home = lazy(() => import("./pages/Home"));
 import "./App.css"; // Import your custom CSS for toast width
 
 export default function App() {
-  return (
-    <Router>
-      <ToastContainer position="top-center" autoClose={1000} toastClassName="custom-toast-width" />
-      <Suspense fallback={<Loader />}>
-        <Routes>
-          <Route path="/" element={<Login />} />
-          <Route path="/home" element={<Home />} />
-        </Routes>
-      </Suspense>
-    </Router>
-  );
+    return (
+        <Router>
+            <ToastContainer position="top-center" autoClose={1000} toastClassName="custom-toast-width" />
+            <Suspense fallback={<Loader />}>
+                <Routes>
+                    <Route path="/" element={<Login />} />
+                    <Route path="/home" element={<Home />} />
+                </Routes>
+            </Suspense>
+        </Router>
+    );
 }

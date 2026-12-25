@@ -8,16 +8,16 @@ import { toast } from "react-toastify";
  * @param {NavigateFunction} navigate - The function to navigate to a different route.
  */
 export default async function handleLogout(navigate, setIsLogoutClicked) {
-  setIsLogoutClicked(true);
-  try {
-    sessionStorage.clear();
-    localStorage.removeItem("_grecaptcha");
-    toast.success("Logged out successfully");
-    navigate("/");
-  } catch (error) {
-    console.log("error", error);
-    toast.error("Logout failed, please try again.");
-  } finally {
-    setIsLogoutClicked(false);
-  }
+    setIsLogoutClicked(true);
+    try {
+        sessionStorage.clear();
+        localStorage.removeItem("_grecaptcha");
+        toast.success("Logged out successfully");
+        navigate("/");
+    } catch (error) {
+        console.log("error", error);
+        toast.error("Logout failed, please try again.");
+    } finally {
+        setIsLogoutClicked(false);
+    }
 }
