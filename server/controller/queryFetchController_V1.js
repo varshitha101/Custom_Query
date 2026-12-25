@@ -21,6 +21,16 @@ class QueryFetchError extends Error {
     }
 }
 
+function normalizePanchayathList(value) {
+    if (Array.isArray(value)) {
+        return value.map((item) => String(item)).filter(Boolean);
+    }
+    if (value !== null && value !== undefined && value !== "") {
+        return [String(value)];
+    }
+    return [];
+}
+
 async function writeStreamMessage(res, payload) {
     if (res.writableEnded || res.destroyed) {
         return false;
@@ -130,13 +140,19 @@ export default async function queryFetch_V1(req, res) {
         const snapshots = {};
 
         const panchayathSelector = expression.find((item) => item.type === "selector" && item.value?.selectedOption2 === "Panchayath");
-        const panchayathList = panchayathSelector?.value?.selectedOption3 || [];
+        const panchayathList = normalizePanchayathList(panchayathSelector?.value?.selectedOption3);
+        if (panchayathList.length === 0) {
+            throw new QueryFetchError("At least one Panchayath must be selected.", 400);
+        }
 
         // check if list has 07 if yes then no other list should be there throw error
         const hasChintamani = panchayathList.some((panchayath) => panchayath === "07");
         if (hasChintamani && panchayathList.length > 1) {
             throw new QueryFetchError("If Chintamani is selected, no other Panchayath should be selected.", 400);
         }
+        // if (panchayathList.length > 5) {
+        //     throw new QueryFetchError("A maximum of 5 Panchayaths can be selected at a time.", 400);
+        // }
 
         const fetchNode = [];
         requiredNodes.forEach((node) => {
@@ -464,7 +480,7 @@ async function validateData(data, expression, query, res, options = {}) {
     let lastDate = null;
 
     const panchayathSelector = expression.find((item) => item.type === "selector" && item.value?.selectedOption2 === "Panchayath");
-    const panchayathList = panchayathSelector?.value?.selectedOption3 || [];
+    const panchayathList = normalizePanchayathList(panchayathSelector?.value?.selectedOption3);
     const hasChintamani = panchayathList.some((panchayath) => panchayath === "07");
 
     expression.forEach((item) => {
@@ -483,7 +499,7 @@ async function validateData(data, expression, query, res, options = {}) {
                         lastDate = item.value?.selectedOption3?.LDate;
                         if (startData <= p2StartTime_1 && lastDate <= p2StartTime_1) {
                             isPhase1 = true;
-                        } else if (startData >= p2StartTime && lastDate >= p2StartTime) {
+                        } else if (startData >= p2StartTime_1 && lastDate >= p2StartTime_1) {
                             isPhase2 = true;
                         } else {
                             isBetween = true;
@@ -624,7 +640,6 @@ async function validateData(data, expression, query, res, options = {}) {
         let maxPhase1 = null;
         let maxPhase2 = null;
         let maxPhase3 = null;
-        let maxPhaseAll = null;
         if (data) {
             const timestampKeys = Object.keys(data);
             if (timestampKeys.length > 0) {
@@ -634,8 +649,7 @@ async function validateData(data, expression, query, res, options = {}) {
 
                     maxPhase1 = phase1TimeStamps.length > 0 ? Math.max(...phase1TimeStamps) : null;
                     maxPhase2 = phase2TimeStamps.length > 0 ? Math.max(...phase2TimeStamps) : null;
-                    maxPhaseAll = Math.max(...timestampKeys);
-                    return { maxPhase1, maxPhase2, maxPhase3, maxPhaseAll };
+                    return { maxPhase1, maxPhase2, maxPhase3 };
                 } else {
                     const phase1TimeStamps = timestampKeys.filter((t) => Number.isFinite(Number(t)) && Number(t) <= p2StartTime);
                     const phase2TimeStamps = timestampKeys.filter((t) => Number.isFinite(Number(t)) && Number(t) >= p2StartTime && Number(t) < p3StartTime);
@@ -644,15 +658,24 @@ async function validateData(data, expression, query, res, options = {}) {
                     maxPhase1 = phase1TimeStamps.length > 0 ? Math.max(...phase1TimeStamps) : null;
                     maxPhase2 = phase2TimeStamps.length > 0 ? Math.max(...phase2TimeStamps) : null;
                     maxPhase3 = phase3TimeStamps.length > 0 ? Math.max(...phase3TimeStamps) : null;
-                    maxPhaseAll = Math.max(...timestampKeys);
-                    return { maxPhase1, maxPhase2, maxPhase3, maxPhaseAll };
+                    return { maxPhase1, maxPhase2, maxPhase3 };
                 }
             } else {
-                return { maxPhase1, maxPhase2, maxPhase3, maxPhaseAll };
+                return { maxPhase1, maxPhase2, maxPhase3 };
             }
         } else {
-            return { maxPhase1, maxPhase2, maxPhase3, maxPhaseAll };
+            return { maxPhase1, maxPhase2, maxPhase3 };
         }
+    }
+
+    function getMaxTimestampForBetweenRange(panchayathId, maxPhase1, maxPhase2, maxPhase3) {
+        if (panchayathId === "07") {
+            return Number(lastDate) >= p2StartTime_1 ? maxPhase2 : maxPhase1;
+        }
+        if (Number(lastDate) >= p3StartTime) {
+            return maxPhase3;
+        }
+        return Number(lastDate) >= p2StartTime ? maxPhase2 : maxPhase1;
     }
 
     const uuidBatches = chunkArray(allUUIDEntries, BATCH_SIZE);
@@ -700,10 +723,11 @@ async function validateData(data, expression, query, res, options = {}) {
             if (data["profile_history1"]) {
                 const profileCData = data["profile_history1"][panchayathId]?.[villageId]?.[uuid] || {};
                 if (profileCData) {
-                    const { maxPhase1, maxPhase2, maxPhase3, maxPhaseAll } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, profileCData);
+                    const { maxPhase1, maxPhase2, maxPhase3 } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, profileCData);
                     if (isDatePresent) {
                         // Date is selected or Coverage Status is selected
                         if (isDateRangePresent) {
+                            const maxBetweenPhase = getMaxTimestampForBetweenRange(panchayathId, maxPhase1, maxPhase2, maxPhase3);
                             // Date range is selected
                             if (isPhase1 && maxPhase1) {
                                 profile_history1[maxPhase1] = profileCData[maxPhase1];
@@ -711,8 +735,8 @@ async function validateData(data, expression, query, res, options = {}) {
                                 profile_history1[maxPhase2] = profileCData[maxPhase2];
                             } else if (isPhase3 && maxPhase3) {
                                 profile_history1[maxPhase3] = profileCData[maxPhase3];
-                            } else if (isBetween && maxPhaseAll) {
-                                profile_history1[maxPhaseAll] = profileCData[maxPhaseAll];
+                            } else if (isBetween && maxBetweenPhase !== null) {
+                                profile_history1[maxBetweenPhase] = profileCData[maxBetweenPhase];
                             }
                         } else if (isPhaseDatePresent) {
                             // Coverage Status phase date is selected
@@ -752,11 +776,12 @@ async function validateData(data, expression, query, res, options = {}) {
             if (data["Form_1"]) {
                 const form1CData = data["Form_1"][panchayathId]?.[villageId]?.[uuid] || {};
                 if (form1CData) {
-                    const { maxPhase1, maxPhase2, maxPhase3, maxPhaseAll } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, form1CData);
+                    const { maxPhase1, maxPhase2, maxPhase3 } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, form1CData);
                     form1Timesatamp = form1CData ? Object.keys(form1CData) : [];
                     if (isDatePresent) {
                         // Date is selected or Coverage Status is selected
                         if (isDateRangePresent) {
+                            const maxBetweenPhase = getMaxTimestampForBetweenRange(panchayathId, maxPhase1, maxPhase2, maxPhase3);
                             // Date range is selected
                             if (isPhase1 && maxPhase1) {
                                 form1Data[maxPhase1] = form1CData[maxPhase1];
@@ -767,9 +792,9 @@ async function validateData(data, expression, query, res, options = {}) {
                             } else if (isPhase3 && maxPhase3) {
                                 form1Data[maxPhase3] = form1CData[maxPhase3];
                                 Form1_ph3MaxTimestamp = maxPhase3;
-                            } else if (isBetween && maxPhaseAll) {
-                                form1Data[maxPhaseAll] = form1CData[maxPhaseAll];
-                                Form1_maxTimestamp = maxPhaseAll;
+                            } else if (isBetween && maxBetweenPhase !== null) {
+                                form1Data[maxBetweenPhase] = form1CData[maxBetweenPhase];
+                                Form1_maxTimestamp = maxBetweenPhase;
                             }
                         } else if (isPhaseDatePresent) {
                             // Coverage Status phase date is selected
@@ -803,10 +828,11 @@ async function validateData(data, expression, query, res, options = {}) {
             if (data["manual_vital_data"]) {
                 const manualVitalData = data["manual_vital_data"][panchayathId]?.[villageId]?.[uuid] || {};
                 if (manualVitalData) {
-                    const { maxPhase1, maxPhase2, maxPhase3, maxPhaseAll } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, manualVitalData);
+                    const { maxPhase1, maxPhase2, maxPhase3 } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, manualVitalData);
                     if (isDatePresent) {
                         // Date is selected or Coverage Status is selected
                         if (isDateRangePresent) {
+                            const maxBetweenPhase = getMaxTimestampForBetweenRange(panchayathId, maxPhase1, maxPhase2, maxPhase3);
                             // Date range is selected
                             if (isPhase1 && maxPhase1) {
                                 MVD[maxPhase1] = manualVitalData[maxPhase1];
@@ -814,8 +840,8 @@ async function validateData(data, expression, query, res, options = {}) {
                                 MVD[maxPhase2] = manualVitalData[maxPhase2];
                             } else if (isPhase3 && maxPhase3) {
                                 MVD[maxPhase3] = manualVitalData[maxPhase3];
-                            } else if (isBetween && maxPhaseAll) {
-                                MVD[maxPhaseAll] = manualVitalData[maxPhaseAll];
+                            } else if (isBetween && maxBetweenPhase !== null) {
+                                MVD[maxBetweenPhase] = manualVitalData[maxBetweenPhase];
                             }
                         } else if (isPhaseDatePresent) {
                             // Coverage Status phase date is selected
@@ -849,18 +875,19 @@ async function validateData(data, expression, query, res, options = {}) {
             if (data["Form_3"]) {
                 const form3CData = data["Form_3"][panchayathId]?.[villageId]?.[uuid] || {};
                 if (form3CData) {
-                    const { maxPhase1, maxPhase2, maxPhase3, maxPhaseAll } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, form3CData);
+                    const { maxPhase1, maxPhase2, maxPhase3 } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, form3CData);
                     if (isDatePresent) {
                         // Date is selected or Coverage Status is selected
                         if (isDateRangePresent) {
+                            const maxBetweenPhase = getMaxTimestampForBetweenRange(panchayathId, maxPhase1, maxPhase2, maxPhase3);
                             if (isPhase1 && maxPhase1) {
                                 form3Data[maxPhase1] = form3CData[maxPhase1];
                             } else if (isPhase2 && maxPhase2) {
                                 form3Data[maxPhase2] = form3CData[maxPhase2];
                             } else if (isPhase3 && maxPhase3) {
                                 form3Data[maxPhase3] = form3CData[maxPhase3];
-                            } else if (isBetween && maxPhaseAll) {
-                                form3Data[maxPhaseAll] = form3CData[maxPhaseAll];
+                            } else if (isBetween && maxBetweenPhase !== null) {
+                                form3Data[maxBetweenPhase] = form3CData[maxBetweenPhase];
                             }
                         } else if (isPhaseDatePresent) {
                             // Coverage Status phase date is selected
@@ -894,17 +921,18 @@ async function validateData(data, expression, query, res, options = {}) {
             if (data["tcc_form"]) {
                 const tccFormCData = data["tcc_form"][panchayathId]?.[villageId]?.[uuid] || {};
                 if (tccFormCData) {
-                    const { maxPhase1, maxPhase2, maxPhase3, maxPhaseAll } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, tccFormCData);
+                    const { maxPhase1, maxPhase2, maxPhase3 } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, tccFormCData);
                     if (isDatePresent) {
                         if (isDateRangePresent) {
+                            const maxBetweenPhase = getMaxTimestampForBetweenRange(panchayathId, maxPhase1, maxPhase2, maxPhase3);
                             if (isPhase1 && maxPhase1) {
                                 tccFormData[maxPhase1] = tccFormCData[maxPhase1];
                             } else if (isPhase2 && maxPhase2) {
                                 tccFormData[maxPhase2] = tccFormCData[maxPhase2];
                             } else if (isPhase3 && maxPhase3) {
                                 tccFormData[maxPhase3] = tccFormCData[maxPhase3];
-                            } else if (isBetween && maxPhaseAll) {
-                                tccFormData[maxPhaseAll] = tccFormCData[maxPhaseAll];
+                            } else if (isBetween && maxBetweenPhase !== null) {
+                                tccFormData[maxBetweenPhase] = tccFormCData[maxBetweenPhase];
                             }
                         } else if (isPhaseDatePresent) {
                             TCC_hasPhase1 = maxPhase1 !== null;
@@ -1057,7 +1085,11 @@ async function validateData(data, expression, query, res, options = {}) {
                     console.log("[QueryFetch_V1] Issues:", postConvertIssues);
                     console.log("[QueryFetch_V1] Processed (post AND/OR convert):", processedQuery);
                 }
-                const evaluation = eval(processedQuery);
+                const allowedQueryPartsRemoved = processedQuery.replace(/\b(?:true|false)\b|\s+|&&|\|\||[()]/g, "");
+                if (allowedQueryPartsRemoved.length > 0) {
+                    throw new Error(`Unsafe or malformed boolean expression: ${processedQuery}`);
+                }
+                const evaluation = Function(`"use strict"; return (${processedQuery});`)();
                 if (evaluation) {
                     // UUID matches the query conditions fetch the other node data that were not in required nodes
                     const infoObject = {
@@ -1075,9 +1107,10 @@ async function validateData(data, expression, query, res, options = {}) {
                             if (snapshot && snapshot.exists()) {
                                 const nodeData = snapshot.val();
                                 if (node !== "patients1") {
-                                    const { maxPhase1, maxPhase2, maxPhase3, maxPhaseAll } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, nodeData);
+                                    const { maxPhase1, maxPhase2, maxPhase3 } = getMaxPhaseTimestamps(panchayathId, villageId, uuid, nodeData);
                                     infoObject[node] = {};
                                     if (isDatePresent) {
+                                        const maxBetweenPhase = getMaxTimestampForBetweenRange(panchayathId, maxPhase1, maxPhase2, maxPhase3);
                                         if (isPhase1 && maxPhase1) {
                                             infoObject[node][maxPhase1] = nodeData[maxPhase1];
                                         }
@@ -1087,8 +1120,8 @@ async function validateData(data, expression, query, res, options = {}) {
                                         if (isPhase3 && maxPhase3) {
                                             infoObject[node][maxPhase3] = nodeData[maxPhase3];
                                         }
-                                        if (isBetween && maxPhaseAll) {
-                                            infoObject[node][maxPhaseAll] = nodeData[maxPhaseAll];
+                                        if (isBetween && maxBetweenPhase !== null) {
+                                            infoObject[node][maxBetweenPhase] = nodeData[maxBetweenPhase];
                                         }
                                     } else {
                                         if (maxPhase1 !== null) {

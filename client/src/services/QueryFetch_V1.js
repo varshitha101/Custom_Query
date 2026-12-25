@@ -19,12 +19,13 @@ import { toast } from "react-toastify";
  */
 export default async function handleQueryFetch(expression, expressionString, setIsLoading, setRecivedLength, setIsReciving, setProcessingNode) {
     const startTime = performance.now();
+    let timeoutId = null;
     try {
         setIsLoading(true);
 
         // Add timeout to the fetch request
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10 * 60 * 1000); // Allow long-running streamed exports.
+        timeoutId = setTimeout(() => controller.abort(), 10 * 60 * 1000); // Allow long-running streamed exports.
 
         const response = await fetch(`${import.meta.env.VITE_BASE_SERVER_URL}/query/fetch/V1`, {
             method: "POST",
@@ -32,7 +33,6 @@ export default async function handleQueryFetch(expression, expressionString, set
             body: JSON.stringify({ expression, expressionString }),
             signal: controller.signal,
         });
-        clearTimeout(timeoutId); // Clear the timeout if the request completes in time
         if (!response.ok) {
             console.error("Network response was not ok:", response.statusText);
             toast.error("Network error. Please try again later.");
@@ -93,19 +93,33 @@ export default async function handleQueryFetch(expression, expressionString, set
             }
         };
 
+        if (!response.body) {
+            throw new Error("Streaming is not supported by the server response");
+        }
         const reader = response.body.getReader();
         const decoder = new TextDecoder("utf-8");
         let buffer = "";
         let processed = 0;
+        let lines = [];
 
         while (true) {
             try {
                 const { done, value } = await reader.read();
-                if (done) break;
+                if (done) {
+                    buffer += decoder.decode();
+                    if (buffer.trim()) {
+                        lines = [buffer];
+                        buffer = "";
+                    } else {
+                        lines = [];
+                    }
+                } else {
+                    buffer += decoder.decode(value, { stream: true });
+                    lines = buffer.split("\n");
+                    buffer = lines.pop();
+                }
 
-                buffer += decoder.decode(value, { stream: true });
-                let lines = buffer.split("\n");
-                buffer = lines.pop();
+                if (done && lines.length === 0) break;
 
                 for (let line of lines) {
                     if (!line.trim()) continue;
@@ -1724,6 +1738,9 @@ export default async function handleQueryFetch(expression, expressionString, set
             toast.error(error.message || "Something went wrong");
         }
     } finally {
+        if (timeoutId !== null) {
+            clearTimeout(timeoutId);
+        }
         setProcessingNode("");
         setRecivedLength(0);
         setIsReciving(false);
